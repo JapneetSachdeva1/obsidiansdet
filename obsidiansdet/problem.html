@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ObsidianSDET — Problem</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<!-- CodeMirror -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script>
+  tailwind.config = {
+    darkMode:"class",
+    theme:{extend:{colors:{
+      "primary":"#a78bfa","on-primary":"#0a0012","primary-container":"#7c3aed",
+      "secondary":"#71717a","tertiary":"#34d399","background":"#09090b","surface":"#0c0c0f",
+      "surface-container":"#121215","surface-container-high":"#18181b","surface-container-highest":"#1e1e22",
+      "surface-container-low":"#0f0f12","on-surface":"#fafafa","on-surface-variant":"#a1a1aa",
+      "outline":"#52525b","outline-variant":"#27272a","error":"#ef4444",
+      "tertiary-container":"#065f46"
+    },fontFamily:{sans:["Geist"],mono:["Geist Mono","monospace"]}}}
+  }
+</script>
+<style>
+  body { font-family: 'Geist', sans-serif; overflow: hidden; height: 100vh; }
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  .CodeMirror { height: 100%; background: #09090b !important; font-family: 'Geist Mono', monospace !important; font-size: 14px; line-height: 1.6; }
+  .CodeMirror-scroll { height: 100%; }
+  .CodeMirror-gutters { background: #0c0c0f !important; border-right: 1px solid #27272a !important; }
+  .CodeMirror-linenumber { color: #52525b !important; }
+  .editor-wrap { height: calc(100vh - 3.5rem - 3rem - 4rem); }
+  .result-item { border-radius: 8px; padding: 12px 14px; border: 1px solid #27272a; }
+  .result-item.pass { background: rgba(52,211,153,0.05); border-color: rgba(52,211,153,0.3); }
+  .result-item.fail { background: rgba(239,68,68,0.05); border-color: rgba(239,68,68,0.2); }
+  .lang-btn { transition: all 0.15s; padding: 4px 14px; border-radius: 5px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .lang-btn.active { background: #7c3aed; color: #fff; }
+  .lang-btn:not(.active) { background: transparent; color: #a1a1aa; }
+  .lang-btn:not(.active):hover { color: #fafafa; background: #27272a; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinning { animation: spin 1s linear infinite; }
+  .constraint-tag { font-size: 11px; background: #1e1e22; border: 1px solid #27272a; border-radius: 4px; padding: 2px 8px; color: #a1a1aa; }
+  .pane-divider { width: 4px; background: #27272a; cursor: col-resize; transition: background 0.15s; flex-shrink: 0; }
+  .pane-divider:hover { background: #a78bfa; }
+  #consolePanel { transition: height 0.2s ease; }
+</style>
+</head>
+<body class="bg-background text-on-surface">
+
+<!-- TopNav -->
+<header class="bg-[#09090b] border-b border-zinc-800 flex justify-between items-center w-full px-4 h-14 z-50 shrink-0">
+  <div class="flex items-center gap-4">
+    <a href="problems.html" class="flex items-center gap-2 text-zinc-400 hover:text-on-surface transition-colors">
+      <span class="material-symbols-outlined text-base">arrow_back</span>
+      <span class="text-sm">Problems</span>
+    </a>
+    <span class="text-zinc-700">|</span>
+    <span class="text-xl font-black text-violet-400 tracking-tighter">Obsidian<span class="text-on-surface">SDET</span></span>
+    <nav class="hidden md:flex gap-5 items-center text-sm">
+      <a class="text-zinc-400 hover:text-zinc-100 transition-colors" href="problems.html">Problems</a>
+      <a class="text-zinc-400 hover:text-zinc-100 transition-colors" href="learning.html">Learning</a>
+    </nav>
+  </div>
+  <div class="flex items-center gap-3">
+    <div id="userNav"></div>
+  </div>
+</header>
+
+<!-- Main split layout -->
+<div id="splitLayout" class="flex h-[calc(100vh-3.5rem)] overflow-hidden">
+
+  <!-- LEFT: Problem Description -->
+  <section id="leftPane" class="w-[45%] flex flex-col overflow-hidden border-r border-outline-variant" style="min-width:300px">
+    <!-- Pane header -->
+    <div class="h-10 border-b border-outline-variant px-4 flex items-center gap-3 bg-surface-container-high shrink-0">
+      <button onclick="setTab('desc')" id="tabDesc" class="text-xs font-semibold text-primary border-b-2 border-primary pb-0.5 px-1">Description</button>
+      <button onclick="setTab('hints')" id="tabHints" class="text-xs font-semibold text-on-surface-variant hover:text-on-surface px-1 pb-0.5 border-b-2 border-transparent">Hints</button>
+      <button onclick="setTab('submissions')" id="tabSubmissions" class="text-xs font-semibold text-on-surface-variant hover:text-on-surface px-1 pb-0.5 border-b-2 border-transparent">Submissions</button>
+    </div>
+
+    <!-- Description tab -->
+    <div id="descTab" class="flex-1 overflow-y-auto p-6">
+      <div class="flex items-center gap-3 mb-3">
+        <span id="diffBadge" class="px-2 py-0.5 rounded text-xs font-bold tracking-wider"></span>
+        <span id="problemNum" class="text-on-surface-variant text-sm"></span>
+        <span id="domainBadge" class="text-xs px-2 py-0.5 rounded-full font-medium"></span>
+      </div>
+      <h1 id="problemTitle" class="text-2xl font-bold tracking-tight mb-5"></h1>
+      <div id="problemDesc" class="text-on-surface-variant leading-relaxed text-sm space-y-3"></div>
+      <div id="examplesBlock" class="mt-6"></div>
+      <div id="constraintsBlock" class="mt-6"></div>
+    </div>
+
+    <!-- Hints tab -->
+    <div id="hintsTab" class="flex-1 overflow-y-auto p-6 hidden">
+      <h2 class="font-bold text-on-surface mb-4">Hints</h2>
+      <div id="hintsList" class="space-y-3"></div>
+    </div>
+
+    <!-- Submissions tab -->
+    <div id="submissionsTab" class="flex-1 overflow-y-auto p-6 hidden">
+      <h2 class="font-bold text-on-surface mb-4">Your Submissions</h2>
+      <div id="submissionsList"></div>
+    </div>
+  </section>
+
+  <!-- Drag Divider -->
+  <div class="pane-divider" id="divider"></div>
+
+  <!-- RIGHT: Code Editor -->
+  <section id="rightPane" class="flex-1 flex flex-col overflow-hidden" style="min-width:300px">
+    <!-- Toolbar -->
+    <div class="h-12 border-b border-outline-variant px-4 flex items-center justify-between bg-surface-container-high shrink-0">
+      <div class="flex items-center gap-2">
+        <div class="flex gap-1 bg-surface-container rounded-md p-0.5">
+          <button id="langJava" class="lang-btn active" onclick="setLang('java')">Java</button>
+          <button id="langPython" class="lang-btn" onclick="setLang('python')">Python</button>
+        </div>
+        <button onclick="resetCode()" class="text-on-surface-variant hover:text-on-surface p-1.5 rounded transition-colors" title="Reset code">
+          <span class="material-symbols-outlined text-lg">restart_alt</span>
+        </button>
+        <button onclick="copyCode()" class="text-on-surface-variant hover:text-on-surface p-1.5 rounded transition-colors" title="Copy code">
+          <span class="material-symbols-outlined text-lg">content_copy</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-1 text-xs text-on-surface-variant">
+        <span class="material-symbols-outlined text-sm">timer</span>
+        <span id="timer">00:00</span>
+      </div>
+    </div>
+
+    <!-- Editor -->
+    <div class="flex-1 overflow-hidden relative">
+      <textarea id="codeEditor"></textarea>
+    </div>
+
+    <!-- Console panel (collapsible) -->
+    <div id="consolePanel" class="border-t border-outline-variant bg-surface-container-lowest overflow-hidden" style="height:0">
+      <div class="flex items-center justify-between px-4 py-2 border-b border-outline-variant">
+        <span class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Test Results</span>
+        <button onclick="toggleConsole(false)" class="text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      </div>
+      <div id="consoleContent" class="overflow-y-auto p-4 space-y-2" style="max-height:280px"></div>
+    </div>
+
+    <!-- Footer Actions -->
+    <div class="h-14 border-t border-outline-variant bg-surface-container px-4 flex items-center justify-between shrink-0">
+      <button onclick="toggleConsole(true)" class="flex items-center gap-1.5 text-on-surface-variant hover:text-on-surface text-sm transition-colors">
+        <span class="material-symbols-outlined text-lg">terminal</span>Console
+      </button>
+      <div class="flex items-center gap-2">
+        <button onclick="runTests()" id="runBtn" class="px-5 py-2 border border-outline-variant rounded hover:bg-surface-container-highest text-on-surface text-sm font-medium transition-all active:scale-95">
+          Run Tests
+        </button>
+        <button onclick="submitSolution()" id="submitBtn" class="px-5 py-2 bg-primary hover:bg-violet-500 text-on-primary text-sm font-bold rounded shadow-lg shadow-primary/20 transition-all active:scale-95">
+          Submit
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Result Overlay -->
+<div id="resultOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.7);backdrop-filter:blur(4px)">
+  <div class="bg-surface-container border border-outline-variant rounded-2xl w-full max-w-lg shadow-2xl">
+    <div id="resultHeader" class="flex items-center justify-between p-6 border-b border-outline-variant">
+      <div class="flex items-center gap-3">
+        <span id="resultIcon" class="material-symbols-outlined text-3xl" style="font-variation-settings:'FILL' 1"></span>
+        <div>
+          <h2 id="resultTitle" class="text-xl font-bold"></h2>
+          <p id="resultSub" class="text-sm text-on-surface-variant mt-0.5"></p>
+        </div>
+      </div>
+      <button onclick="closeResult()" class="text-on-surface-variant hover:text-on-surface p-1">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="p-6">
+      <div class="grid grid-cols-3 gap-3 mb-5">
+        <div class="bg-surface-container-high rounded-lg p-3 text-center">
+          <p id="resScore" class="text-2xl font-black text-primary">0/0</p>
+          <p class="text-xs text-on-surface-variant mt-0.5">Points</p>
+        </div>
+        <div class="bg-surface-container-high rounded-lg p-3 text-center">
+          <p id="resPassed" class="text-2xl font-black text-tertiary">0/0</p>
+          <p class="text-xs text-on-surface-variant mt-0.5">Test Cases</p>
+        </div>
+        <div class="bg-surface-container-high rounded-lg p-3 text-center">
+          <p id="resTime" class="text-2xl font-black text-on-surface">0s</p>
+          <p class="text-xs text-on-surface-variant mt-0.5">Time</p>
+        </div>
+      </div>
+      <div id="resultCases" class="space-y-2 max-h-64 overflow-y-auto"></div>
+      <div class="flex gap-3 mt-5">
+        <button onclick="closeResult()" class="flex-1 py-2.5 border border-outline-variant rounded-lg text-on-surface text-sm font-medium hover:bg-surface-container-high transition-all">Keep Editing</button>
+        <a href="problems.html" class="flex-1 py-2.5 bg-primary hover:bg-violet-500 text-on-primary text-sm font-bold rounded-lg text-center transition-all">Back to Problems</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/auth.js"></script>
+<script src="js/data.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  const problemId = parseInt(params.get('id') || '1');
+  const currentUser = requireAuth();
+  let problem = getProblemById(problemId);
+  let currentLang = 'java';
+  let editor;
+  let timerInterval;
+  let timerSeconds = 0;
+  let consoleOpen = false;
+
+  if (!problem) { alert('Problem not found'); window.location.href = 'problems.html'; }
+
+  renderUserNav(currentUser);
+  document.title = `ObsidianSDET — ${problem.title}`;
+
+  // Init CodeMirror
+  window.addEventListener('DOMContentLoaded', () => {
+    editor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
+      mode: 'text/x-java', theme: 'dracula', lineNumbers: true,
+      matchBrackets: true, autoCloseBrackets: true, indentUnit: 4,
+      tabSize: 4, indentWithTabs: false, lineWrapping: false
+    });
+    editor.setValue(problem.starterCode.java);
+    startTimer();
+    renderProblem();
+  });
+
+  function renderProblem() {
+    const diffColors = { Easy: 'bg-emerald-900/40 text-emerald-400', Medium: 'bg-yellow-900/40 text-yellow-400', Hard: 'bg-red-900/40 text-red-400' };
+    document.getElementById('diffBadge').className = `px-2 py-0.5 rounded text-xs font-bold tracking-wider ${diffColors[problem.difficulty]}`;
+    document.getElementById('diffBadge').textContent = problem.difficulty;
+    document.getElementById('problemNum').textContent = `Problem #${problem.id}`;
+    const dc = getDomainColor(problem.domain).split(' ');
+    document.getElementById('domainBadge').className = `text-xs px-2 py-0.5 rounded-full font-medium ${dc[0]} ${dc[1]}`;
+    document.getElementById('domainBadge').textContent = problem.domain;
+    document.getElementById('problemTitle').textContent = problem.title;
+    document.getElementById('problemDesc').innerHTML = problem.description;
+    
+    // Examples
+    document.getElementById('examplesBlock').innerHTML = problem.examples.map((ex,i) => `
+      <div class="bg-surface-container-low border border-outline-variant rounded-lg p-4 mt-3">
+        <h3 class="text-xs font-bold text-on-surface uppercase tracking-wider mb-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-primary text-sm">lightbulb</span>Example ${i+1}
+        </h3>
+        <div class="space-y-2 font-mono text-xs">
+          <div><span class="text-on-surface-variant mr-2">Input:</span><span class="text-on-surface">${escHtml(ex.input)}</span></div>
+          <div><span class="text-on-surface-variant mr-2">Output:</span><span class="text-tertiary">${escHtml(ex.output)}</span></div>
+        </div>
+      </div>`).join('');
+
+    // Constraints
+    document.getElementById('constraintsBlock').innerHTML = `
+      <div class="bg-surface-container-low border border-outline-variant rounded-lg p-4">
+        <h3 class="text-xs font-bold text-on-surface uppercase tracking-wider mb-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-primary text-sm">lock</span>Constraints
+        </h3>
+        <ul class="space-y-1.5">
+          ${problem.constraints.map(c => `<li class="flex items-start gap-2 text-xs text-on-surface-variant"><span class="w-1.5 h-1.5 rounded-full bg-outline mt-1.5 shrink-0"></span>${escHtml(c)}</li>`).join('')}
+        </ul>
+      </div>`;
+    
+    // Hints
+    document.getElementById('hintsList').innerHTML = problem.testCases.map((tc,i) => `
+      <div class="bg-surface-container rounded-lg p-3 border border-outline-variant">
+        <button onclick="this.nextElementSibling.classList.toggle('hidden')" class="w-full text-left flex items-center justify-between">
+          <span class="text-sm font-medium text-on-surface">Hint ${i+1}: ${escHtml(tc.name)}</span>
+          <span class="material-symbols-outlined text-on-surface-variant text-sm">expand_more</span>
+        </button>
+        <p class="hidden text-xs text-on-surface-variant mt-2 pl-0">${escHtml(tc.description)}</p>
+      </div>`).join('');
+    
+    // Submissions history
+    renderSubmissions();
+  }
+
+  function renderSubmissions() {
+    const progress = getProgress(currentUser.email);
+    const prog = progress[problemId];
+    const el = document.getElementById('submissionsList');
+    if (!prog) {
+      el.innerHTML = `<p class="text-on-surface-variant text-sm">No submissions yet for this problem.</p>`;
+      return;
+    }
+    el.innerHTML = `
+      <div class="bg-surface-container rounded-lg p-4 border ${prog.accepted ? 'border-tertiary/40' : 'border-outline-variant'}">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-bold text-sm ${prog.accepted ? 'text-tertiary' : 'text-yellow-400'}">${prog.accepted ? '✓ Accepted' : '⚡ Partial'}</span>
+          <span class="text-xs text-on-surface-variant">${new Date(prog.solvedAt).toLocaleDateString()}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs text-on-surface-variant">
+          <span>Score: <strong class="text-primary">${prog.earnedPoints}/${prog.totalPoints}</strong></span>
+          <span>Attempts: <strong class="text-on-surface">${prog.attempts}</strong></span>
+          <span>Cases: <strong class="text-on-surface">${prog.passed}/${prog.total}</strong></span>
+        </div>
+      </div>`;
+  }
+
+  function setLang(lang) {
+    currentLang = lang;
+    document.getElementById('langJava').className = `lang-btn ${lang === 'java' ? 'active' : ''}`;
+    document.getElementById('langPython').className = `lang-btn ${lang === 'python' ? 'active' : ''}`;
+    editor.setOption('mode', lang === 'python' ? 'python' : 'text/x-java');
+    editor.setValue(problem.starterCode[lang]);
+  }
+
+  function resetCode() {
+    if (confirm('Reset to starter code? Your changes will be lost.')) {
+      editor.setValue(problem.starterCode[currentLang]);
+    }
+  }
+
+  function copyCode() {
+    navigator.clipboard.writeText(editor.getValue()).then(() => showToast('Code copied!'));
+  }
+
+  function setTab(tab) {
+    ['desc','hints','submissions'].forEach(t => {
+      document.getElementById(t+'Tab').classList.add('hidden');
+      const btn = document.getElementById('tab'+t.charAt(0).toUpperCase()+t.slice(1));
+      if (btn) btn.className = `text-xs font-semibold ${t === tab ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant hover:text-on-surface border-b-2 border-transparent'} pb-0.5 px-1`;
+    });
+    document.getElementById(tab+'Tab').classList.remove('hidden');
+    if (tab === 'submissions') renderSubmissions();
+  }
+
+  function toggleConsole(open) {
+    consoleOpen = open !== undefined ? open : !consoleOpen;
+    const panel = document.getElementById('consolePanel');
+    panel.style.height = consoleOpen ? '320px' : '0';
+  }
+
+  function startTimer() {
+    timerInterval = setInterval(() => {
+      timerSeconds++;
+      const m = String(Math.floor(timerSeconds/60)).padStart(2,'0');
+      const s = String(timerSeconds%60).padStart(2,'0');
+      document.getElementById('timer').textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  async function runTests() {
+    const code = editor.getValue().trim();
+    if (!code || code === problem.starterCode[currentLang].trim()) {
+      showToast('Write your solution first!', 'error'); return;
+    }
+    const btn = document.getElementById('runBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined spinning text-sm align-middle">sync</span> Running…';
+    
+    await new Promise(r => setTimeout(r, 600 + Math.random()*400));
+    
+    const result = validateCode(problemId, code, currentLang);
+    renderConsoleResults(result);
+    toggleConsole(true);
+    
+    btn.disabled = false;
+    btn.innerHTML = 'Run Tests';
+  }
+
+  async function submitSolution() {
+    const code = editor.getValue().trim();
+    if (!code || code === problem.starterCode[currentLang].trim()) {
+      showToast('Write your solution first!', 'error'); return;
+    }
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined spinning text-sm align-middle mr-1">sync</span>Submitting…';
+    
+    await new Promise(r => setTimeout(r, 900 + Math.random()*600));
+    
+    const result = validateCode(problemId, code, currentLang);
+    saveProgress(currentUser.email, problemId, result);
+    clearInterval(timerInterval);
+    
+    showResultOverlay(result);
+    btn.disabled = false;
+    btn.innerHTML = 'Submit';
+  }
+
+  function renderConsoleResults(result) {
+    const el = document.getElementById('consoleContent');
+    el.innerHTML = result.results.map(r => `
+      <div class="flex items-start gap-3 result-item ${r.passed ? 'pass' : 'fail'}">
+        <span class="material-symbols-outlined ${r.passed ? 'text-tertiary' : 'text-error'} text-base mt-0.5 shrink-0" style="font-variation-settings:'FILL' 1">${r.passed ? 'check_circle' : 'cancel'}</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold text-on-surface">${escHtml(r.name)}</p>
+          <p class="text-xs text-on-surface-variant mt-0.5">${escHtml(r.description)}</p>
+        </div>
+        <span class="text-xs font-bold ${r.passed ? 'text-tertiary' : 'text-on-surface-variant'} shrink-0">${r.earned}/${r.points}pts</span>
+      </div>`).join('');
+    const pct = Math.round((result.earnedPoints/result.totalPoints)*100);
+    el.innerHTML += `
+      <div class="mt-3 pt-3 border-t border-outline-variant flex justify-between items-center">
+        <span class="text-sm font-bold text-on-surface">Score: ${result.earnedPoints}/${result.totalPoints} pts (${pct}%)</span>
+        <span class="text-sm font-bold ${result.accepted ? 'text-tertiary' : 'text-yellow-400'}">${result.passed}/${result.total} passed</span>
+      </div>`;
+  }
+
+  function showResultOverlay(result) {
+    document.getElementById('resultOverlay').classList.remove('hidden');
+    document.getElementById('resultIcon').textContent = result.accepted ? 'check_circle' : 'pending';
+    document.getElementById('resultIcon').className = `material-symbols-outlined text-3xl ${result.accepted ? 'text-tertiary' : 'text-yellow-400'}`;
+    document.getElementById('resultTitle').textContent = result.accepted ? 'Accepted!' : 'Partially Correct';
+    document.getElementById('resultSub').textContent = result.accepted ? `All ${result.total} test cases passed.` : `${result.passed}/${result.total} test cases passed.`;
+    document.getElementById('resScore').textContent = `${result.earnedPoints}/${result.totalPoints}`;
+    document.getElementById('resPassed').textContent = `${result.passed}/${result.total}`;
+    document.getElementById('resTime').textContent = `${timerSeconds}s`;
+    document.getElementById('resultCases').innerHTML = result.results.map(r => `
+      <div class="flex items-center gap-3 py-2 border-b border-outline-variant last:border-0">
+        <span class="material-symbols-outlined ${r.passed ? 'text-tertiary' : 'text-error'} text-base shrink-0" style="font-variation-settings:'FILL' 1">${r.passed ? 'check_circle' : 'cancel'}</span>
+        <span class="flex-1 text-sm text-on-surface">${escHtml(r.name)}</span>
+        <span class="text-xs font-bold ${r.passed ? 'text-tertiary' : 'text-on-surface-variant'}">${r.earned}/${r.points}pts</span>
+      </div>`).join('');
+  }
+
+  function closeResult() {
+    document.getElementById('resultOverlay').classList.add('hidden');
+    if (!timerInterval) startTimer();
+  }
+
+  // Drag to resize panes
+  const divider = document.getElementById('divider');
+  const leftPane = document.getElementById('leftPane');
+  const layout = document.getElementById('splitLayout');
+  let dragging = false, startX, startW;
+  divider.addEventListener('mousedown', e => {
+    dragging = true; startX = e.clientX; startW = leftPane.offsetWidth;
+    document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const newW = Math.max(280, Math.min(startW + e.clientX - startX, layout.offsetWidth - 300));
+    leftPane.style.width = newW + 'px';
+    if (editor) editor.refresh();
+  });
+  document.addEventListener('mouseup', () => { dragging = false; document.body.style.cursor = ''; document.body.style.userSelect = ''; });
+</script>
+</body>
+</html>
